@@ -74,3 +74,7 @@ Confirm the dataset license and source before restoring or redistributing review
 
 The repository keeps a version-controlled wiki source under `docs/wiki/`.
 - [Video production brief](docs/video/production-brief.md)
+
+## Lightweight Node.js dashboard
+
+Run `node dashboard/server.js` after installing the Python requirements. The dashboard supports model selection, single-review inference, CSV/TSV batch input and downloadable predictions. See [dashboard setup](dashboard/README.md). If preprocessing artifacts are missing, restore the original dataset before running `python setup_model.py`.
