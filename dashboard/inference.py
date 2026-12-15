@@ -6,12 +6,13 @@ import numpy as np
 
 ROOT=Path(__file__).resolve().parents[1]
 def clean_text(value):
-    text=str(value).lower().replace("_"," ")
+    text=str(value).lower()
     try:
         import emoji
         text=emoji.demojize(text)
     except ImportError:
         pass
+    text=text.replace("_"," ")
     text=re.sub(r"http\S+","",text)
     text=re.sub(r"\d+","",text)
     text=text.translate(str.maketrans("","",string.punctuation))
