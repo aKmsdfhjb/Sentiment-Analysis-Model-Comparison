@@ -1,0 +1,12 @@
+const http=require("node:http"),fs=require("node:fs"),path=require("node:path"),{spawn}=require("node:child_process");
+const ROOT=path.resolve(__dirname,".."),PUBLIC=path.join(__dirname,"public"),PORT=Number(process.env.PORT||3000),PYTHON=process.env.PYTHON||"python3";
+const required=["models/tfidf_vectorizer.pkl","models/label_encoder.pkl","models/logistic_regression.pkl","models/multinomial_nb.pkl"];
+function send(res,status,data,type="application/json; charset=utf-8"){res.writeHead(status,{"Content-Type":type,"X-Content-Type-Options":"nosniff"});res.end(type.startsWith("application/json")?JSON.stringify(data):data)}
+function body(req){return new Promise((resolve,reject)=>{let s="";req.on("data",c=>{s+=c;if(s.length>15e6){reject(new Error("Payload too large (15 MB max)."));req.destroy()}});req.on("end",()=>{try{resolve(JSON.parse(s||"{}"))}catch{reject(new Error("Invalid JSON"))}});req.on("error",reject)})}
+function run(payload){return new Promise((resolve,reject)=>{const p=spawn(PYTHON,[path.join(__dirname,"inference.py")],{cwd:ROOT});let out="",err="";p.stdout.on("data",d=>out+=d);p.stderr.on("data",d=>err+=d);p.on("error",reject);p.on("close",code=>{if(code!==0)return reject(new Error(err||"Inference process failed"));try{const d=JSON.parse(out);d.error?reject(new Error(d.error)):resolve(d)}catch{reject(new Error("Invalid inference response"))}});p.stdin.end(JSON.stringify(payload))})}
+const mime={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8"};
+http.createServer(async(req,res)=>{const u=new URL(req.url,"http://localhost");
+if(req.method==="GET"&&u.pathname==="/api/health"){const missing=required.filter(x=>!fs.existsSync(path.join(ROOT,x)));return send(res,200,{ready:missing.length===0,missing,trainingDataReady:fs.existsSync(path.join(ROOT,"data/dataset.csv"))&&fs.statSync(path.join(ROOT,"data/dataset.csv")).size>10})}
+if(req.method==="POST"&&u.pathname==="/api/predict"){try{return send(res,200,await run(await body(req)))}catch(e){return send(res,503,{error:e.message})}}
+if(req.method==="GET"){const p=path.resolve(PUBLIC,"."+ (u.pathname==="/"?"/index.html":decodeURIComponent(u.pathname)));if(!p.startsWith(PUBLIC+path.sep))return send(res,403,{error:"Forbidden"});return fs.readFile(p,(e,b)=>e?send(res,404,{error:"Not found"}):send(res,200,b,mime[path.extname(p)]||"application/octet-stream"))}
+send(res,404,{error:"Not found"})}).listen(PORT,()=>console.log("Sentiment dashboard: http://localhost:"+PORT));
